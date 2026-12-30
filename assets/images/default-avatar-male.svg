@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title>Default male profile avatar</title>
+  <circle cx="128" cy="128" r="128" fill="#F3F5F8"/>
+  <path d="M33 256c7-43 42-72 95-72s88 29 95 72" fill="#142D4E"/>
+  <path d="M104 157h48v38c-12 13-36 13-48 0z" fill="#DCE5EF"/>
+  <path d="M79 104c0-37 21-60 49-60s49 23 49 60v26c0 33-22 55-49 55s-49-22-49-55z" fill="#fff"/>
+  <path d="M79 108c-8-36 11-70 49-70 34 0 53 22 50 65-11-5-19-14-24-25-16 14-41 20-75 17z" fill="#142D4E"/>
+  <path d="M79 108c-5 5-8 12-8 20 0 12 7 20 18 21M177 108c5 5 8 12 8 20 0 12-7 20-18 21" fill="none" stroke="#DCE5EF" stroke-width="8" stroke-linecap="round"/>
+</svg>
