@@ -1,0 +1,144 @@
+Source: admin/departments.php, from $errors = []; through the POST handling block. This is a contextual excerpt, not a standalone endpoint.
+
+$errors = [];
+$notice = (string) ($_SESSION['department_notice'] ?? '');
+unset($_SESSION['department_notice']);
+$departmentId = department_valid_id($_GET['edit'] ?? 0);
+$mode = $departmentId > 0 ? 'edit' : ((string) ($_GET['mode'] ?? '') === 'add' ? 'add' : 'list');
+$formValues = ['department_name' => '', 'description' => '', 'faculty_key' => '', 'status' => 'Active'];
+$editingDepartment = false;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = (string) ($_POST['action'] ?? '');
+    $postedId = department_valid_id($_POST['department_id'] ?? 0);
+    if ($action === 'save') {
+        $departmentId = $postedId;
+        $mode = $departmentId > 0 ? 'edit' : 'add';
+    }
+    if (!auth_valid_csrf($_POST['csrf_token'] ?? null)) {
+        $errors[] = 'This form expired. Refresh the page and try again.';
+    } else {
+        try {
+            if ($action === 'save') {
+                foreach (['department_name', 'description', 'faculty_key', 'status'] as $field) {
+                    $formValues[$field] = trim((string) ($_POST[$field] ?? ''));
+                }
+                $editingDepartment = $departmentId > 0;
+                if ($formValues['department_name'] === '' || mb_strlen($formValues['department_name']) > 150) $errors[] = 'Department Name is required and must be 150 characters or fewer.';
+                if (mb_strlen($formValues['description']) > 10000) $errors[] = 'Description must be 10,000 characters or fewer.';
+                if (!in_array($formValues['status'], ['Active', 'Inactive'], true)) $errors[] = 'Select Active or Inactive for Status.';
+                if (!isset($faculties[$formValues['faculty_key']])) $errors[] = 'Select a valid faculty from the available faculty definitions.';
+
+                $transactionStarted = false;
+                if (!$errors) {
+                    $conn->begin_transaction();
+                    $transactionStarted = true;
+                    $lockedFaculties = department_read_faculties($conn, true);
+                    if (!isset($lockedFaculties[$formValues['faculty_key']])) {
+                        $errors[] = 'The selected faculty is no longer available. Refresh and try again.';
+                    }
+                    $oldName = null;
+                    if ($editingDepartment && !$errors) {
+                        $current = $conn->prepare('SELECT department_name FROM departments WHERE department_id = ? LIMIT 1 FOR UPDATE');
+                        $current->bind_param('i', $departmentId);
+                        $current->execute();
+                        $current->bind_result($oldName);
+                        if (!$current->fetch()) $errors[] = 'The selected department could not be found.';
+                        $current->close();
+                    }
+                    if (!$errors) {
+                        if ($editingDepartment) {
+                            $duplicate = $conn->prepare('SELECT department_id FROM departments WHERE department_name = ? AND department_id <> ? LIMIT 1');
+                            $duplicate->bind_param('si', $formValues['department_name'], $departmentId);
+                        } else {
+                            $duplicate = $conn->prepare('SELECT department_id FROM departments WHERE department_name = ? LIMIT 1');
+                            $duplicate->bind_param('s', $formValues['department_name']);
+                        }
+                        $duplicate->execute();
+                        $duplicate->bind_result($duplicateId);
+                        if ($duplicate->fetch()) $errors[] = 'A department with this name already exists.';
+                        $duplicate->close();
+                    }
+                    if (!$errors) {
+                        $description = $formValues['description'] === '' ? null : $formValues['description'];
+                        if ($editingDepartment) {
+                            $update = $conn->prepare('UPDATE departments SET department_name = ?, description = ?, status = ? WHERE department_id = ?');
+                            $update->bind_param('sssi', $formValues['department_name'], $description, $formValues['status'], $departmentId);
+                            $update->execute();
+                            $update->close();
+                        } else {
+                            $insert = $conn->prepare('INSERT INTO departments (department_name, description, status) VALUES (?, ?, ?)');
+                            $insert->bind_param('sss', $formValues['department_name'], $description, $formValues['status']);
+                            $insert->execute();
+                            $departmentId = (int) $insert->insert_id;
+                            $insert->close();
+                        }
+                        department_save_faculty_associations($conn, $lockedFaculties, $oldName, $formValues['department_name'], $formValues['faculty_key']);
+                        $conn->commit();
+                        $transactionStarted = false;
+                        $_SESSION['department_notice'] = $editingDepartment ? 'Department updated successfully.' : 'Department added successfully.';
+                        auth_redirect('admin/departments.php');
+                    }
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                        $transactionStarted = false;
+                    }
+                }
+            } elseif ($action === 'delete') {
+                if ($postedId < 1) {
+                    $errors[] = 'Select a valid department.';
+                } else {
+                    $conn->begin_transaction();
+                    $transactionStarted = true;
+                    $lockedFaculties = department_read_faculties($conn, true);
+                    $current = $conn->prepare('SELECT department_name FROM departments WHERE department_id = ? LIMIT 1 FOR UPDATE');
+                    $current->bind_param('i', $postedId);
+                    $current->execute();
+                    $current->bind_result($oldName);
+                    if (!$current->fetch()) {
+                        $errors[] = 'The selected department could not be found.';
+                        $current->close();
+                    } else {
+                        $current->close();
+                        $courseCount = $conn->prepare('SELECT COUNT(*) FROM courses WHERE department_id = ?');
+                        $courseCount->bind_param('i', $postedId);
+                        $courseCount->execute();
+                        $courseCount->bind_result($assignedCourses);
+                        $courseCount->fetch();
+                        $courseCount->close();
+                        if ((int) $assignedCourses > 0) {
+                            $errors[] = 'This department cannot be deleted while courses are assigned to it.';
+                        } else {
+                            $delete = $conn->prepare('DELETE FROM departments WHERE department_id = ?');
+                            $delete->bind_param('i', $postedId);
+                            $delete->execute();
+                            $delete->close();
+                            department_save_faculty_associations($conn, $lockedFaculties, (string) $oldName, null, null);
+                            $conn->commit();
+                            $transactionStarted = false;
+                            $_SESSION['department_notice'] = 'Department deleted successfully.';
+                            auth_redirect('admin/departments.php');
+                        }
+                    }
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                        $transactionStarted = false;
+                    }
+                }
+            } else {
+                $errors[] = 'That department action is not available.';
+            }
+        } catch (Throwable $exception) {
+            if (!empty($transactionStarted)) {
+                try { $conn->rollback(); } catch (Throwable $rollbackException) { error_log('Department transaction rollback failed.'); }
+            }
+            error_log('Student Registration System department mutation failed.');
+            if ($exception instanceof mysqli_sql_exception && (int) $exception->getCode() === 1451) {
+                $errors[] = 'This department cannot be deleted while courses are assigned to it.';
+            } else {
+                $errors[] = 'The department change could not be completed. Check the name and faculty selection, then try again.';
+            }
+        }
+    }
+}
+
