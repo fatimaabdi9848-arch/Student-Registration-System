@@ -1,4 +1,8 @@
 # Site Content module
+ID C123324
+Iqra Osman Hanaf
+Class CA231
+
 
 This folder is a study copy of the Student Registration System implementation. The homepage and shared dependencies are copied byte for byte. The SQL and faculty management files are excerpts from the original project. The department workflow text is provided for study and is not a runnable endpoint.
 
