@@ -1,11 +1,15 @@
 # Student Registration System
 
+## Group 4 Members
+1. Fatima Abdi Hassan
+2. Siham Mohamed Hassan
+3. Iqra Osman Hanaf
+
 ## Project Description and Purpose
 
 The Student Registration System is a local university coursework project built with native PHP and MySQL. It provides a public view of faculties, departments, and courses, plus separate student and administrator portals for account and application tasks.
 
 ## Main Features
-
 - Public homepage with university information and database-backed academic areas and courses.
 - Student account registration and sign-in.
 - Student dashboard with application summaries and recent applications.
@@ -139,11 +143,6 @@ Public sign-up creates Student accounts with Active status. Admin and Student ac
 
 The SQL file contains fictional demo records. This README does not include login passwords; use the account details provided for your local coursework setup.
 
-## Group 4 Members
-
-1. Fatima Abdi Hassan
-2. Siham Mohamed Hassan
-3. Iqra Osman Hanaf
 
 ## Project Submission and Presentation
 
